@@ -1,0 +1,24 @@
+using FaultTracking.Business.Interfaces;
+using FaultTracking.Business.Security;
+using FaultTracking.Business.Services;
+using FaultTracking.DataAccess;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace FaultTracking.Business;
+
+public static class BusinessServiceRegistration
+{
+    public static IServiceCollection AddBusinessLayer(
+        this IServiceCollection services, string connectionString, JwtSettings jwtSettings)
+    {
+        services.AddDataAccessLayer(connectionString);
+
+        services.AddSingleton(jwtSettings);
+        services.AddSingleton<IPasswordHasher, PasswordHasher>();
+        services.AddSingleton<ITokenService, TokenService>();
+
+        services.AddScoped<IAuthService, AuthService>();
+
+        return services;
+    }
+}
