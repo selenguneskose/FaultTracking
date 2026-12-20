@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="FaultTracking.API/FaultTracking.API.csproj" />
+  <Project Path="FaultTracking.Business/FaultTracking.Business.csproj" />
+  <Project Path="FaultTracking.Common/FaultTracking.Common.csproj" />
+  <Project Path="FaultTracking.Data/FaultTracking.Data.csproj" />
+  <Project Path="FaultTracking.DataAccess/FaultTracking.DataAccess.csproj" />
+</Solution>

@@ -1,0 +1,11 @@
+@FaultTracking.API_HostAddress = http://localhost:5011
+
+GET {{FaultTracking.API_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{FaultTracking.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
