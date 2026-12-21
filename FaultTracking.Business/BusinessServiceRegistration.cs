@@ -18,6 +18,7 @@ public static class BusinessServiceRegistration
         services.AddSingleton<ITokenService, TokenService>();
 
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IFaultService, FaultService>();
 
         return services;
     }
