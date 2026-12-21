@@ -26,6 +26,7 @@ public class ExceptionHandlingMiddleware
                 BusinessException => (StatusCodes.Status400BadRequest, ex.Message),
                 NotFoundException => (StatusCodes.Status404NotFound, ex.Message),
                 UnauthorizedException => (StatusCodes.Status401Unauthorized, ex.Message),
+                ForbiddenException => (StatusCodes.Status403Forbidden, ex.Message),
                 _ => (StatusCodes.Status500InternalServerError, "Beklenmeyen bir hata olustu.")
             };
 

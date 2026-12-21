@@ -17,3 +17,9 @@ public class UnauthorizedException : Exception
 {
     public UnauthorizedException(string message) : base(message) { }
 }
+
+// Giris yapmis ama bu isleme yetkisi yok -> API'de 403
+public class ForbiddenException : Exception
+{
+    public ForbiddenException(string message) : base(message) { }
+}

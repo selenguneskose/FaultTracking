@@ -12,8 +12,15 @@ public class InterventionRepository : GenericRepository<Intervention>, IInterven
     {
     }
 
+    public async Task<Intervention?> GetByIdWithDetailsAsync(int id) =>
+        await _dbSet
+            .Include(i => i.Fault)
+            .Include(i => i.Team)
+            .FirstOrDefaultAsync(i => i.Id == id);
+
     public async Task<List<Intervention>> GetByFaultIdAsync(int faultId) =>
         await _dbSet
+            .Include(i => i.Fault)
             .Include(i => i.Team)
             .Where(i => i.FaultId == faultId)
             .OrderBy(i => i.AssignedAt)
@@ -22,6 +29,7 @@ public class InterventionRepository : GenericRepository<Intervention>, IInterven
     public async Task<List<Intervention>> GetActiveByTeamIdAsync(int teamId) =>
         await _dbSet
             .Include(i => i.Fault)
+            .Include(i => i.Team)
             .Where(i => i.TeamId == teamId
                         && i.Status != InterventionStatus.Completed
                         && i.Status != InterventionStatus.Cancelled)

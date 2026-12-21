@@ -19,6 +19,8 @@ public static class BusinessServiceRegistration
 
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IFaultService, FaultService>();
+        services.AddScoped<ITeamService, TeamService>();
+        services.AddScoped<IInterventionService, InterventionService>();
 
         return services;
     }
