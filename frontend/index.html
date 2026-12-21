@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arıza Takip Haritası</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="map-page">
+  <header class="topbar">
+    <a class="brand" href="index.html">⚡ Arıza Takip</a>
+    <nav id="nav"></nav>
+  </header>
+  <main class="map-wrap">
+    <div id="map"></div>
+    <div class="legend">
+      <strong>Öncelik</strong><br>
+      <span class="dot" style="background:#2e9e5b"></span>Düşük<br>
+      <span class="dot" style="background:#d4a300"></span>Orta<br>
+      <span class="dot" style="background:#ee7a1a"></span>Yüksek<br>
+      <span class="dot" style="background:#c62828"></span>Kritik
+    </div>
+    <div id="mapStatus" class="map-status">Yükleniyor...</div>
+  </main>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+  <script src="js/api.js"></script>
+  <script>
+    renderNav();
+
+    const map = L.map('map').setView([39.93, 32.86], 11);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(map);
+
+    const layer = L.featureGroup().addTo(map);
+    let firstLoad = true;
+
+    function tooltipHtml(f) {
+      return `<strong>${escapeHtml(LABELS.priority[f.priority] || f.priority)} öncelik</strong><br>` +
+        `Durum: ${escapeHtml(LABELS.faultStatus[f.status] || f.status)}<br>` +
+        (f.equipmentCode ? `Ekipman: ${escapeHtml(f.equipmentCode)}<br>` : '') +
+        `${escapeHtml(f.description)}<br><small>${escapeHtml(fmtDate(f.createdAt))}</small>`;
+    }
+
+    async function loadFaults() {
+      const status = document.getElementById('mapStatus');
+      try {
+        const faults = await apiFetch('/faults/map');
+        layer.clearLayers();
+        faults.forEach(f => {
+          L.circleMarker([f.latitude, f.longitude], {
+            radius: 11, color: '#ffffff', weight: 2,
+            fillColor: PRIORITY_COLORS[f.priority] || '#555555', fillOpacity: 0.9
+          }).bindTooltip(tooltipHtml(f), { direction: 'top' }).addTo(layer);
+        });
+        status.textContent = `${faults.length} aktif arıza · ${new Date().toLocaleTimeString('tr-TR')}`;
+        if (firstLoad && faults.length) {
+          map.fitBounds(layer.getBounds().pad(0.3), { maxZoom: 14 });
+        }
+        firstLoad = false;
+      } catch (err) {
+        status.textContent = 'Sunucuya ulaşılamadı: ' + err.message;
+      }
+    }
+
+    loadFaults();
+    setInterval(loadFaults, 15000);
+  </script>
+</body>
+</html>

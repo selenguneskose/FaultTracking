@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Personel Paneli</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html">⚡ Arıza Takip</a>
+    <nav id="nav"></nav>
+  </header>
+
+  <div class="container">
+    <div id="msg" class="msg"></div>
+
+    <div id="staffArea" style="display:none">
+      <div class="card"><h2>Onay bekleyen bildirimler</h2><div id="pending"></div></div>
+      <div class="card"><h2>Aktif arızalar</h2><div id="open"></div></div>
+      <div class="card"><h2>Ekipler</h2><div id="teams"></div></div>
+    </div>
+
+    <div id="leaderArea" style="display:none">
+      <div class="card"><h2>Müdahalelerim</h2><div id="mine"></div></div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    const auth = requireLogin(['Operator', 'Admin', 'TeamLeader']);
+    renderNav();
+
+    const $ = id => document.getElementById(id);
+    const msg = $('msg');
+    function show(type, text) { msg.className = 'msg ' + type; msg.textContent = text; }
+    async function run(action) {
+      msg.className = 'msg';
+      try { await action(); } catch (err) { show('error', err.message); }
+    }
+
+    // ---------- Operator / Admin ----------
+    async function loadPending() {
+      const list = await apiFetch('/faults/pending');
+      $('pending').innerHTML = list.length ? list.map(f => `
+        <div class="item">
+          <div><strong>${escapeHtml(f.description)}</strong></div>
+          <div class="meta">Bildiren: ${escapeHtml(f.reportedByName)} · ${escapeHtml(fmtDate(f.createdAt))} · (${Number(f.latitude).toFixed(4)}, ${Number(f.longitude).toFixed(4)})</div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn ok" data-action="approve" data-id="${Number(f.id)}">Onayla</button>
+            <button class="btn danger" data-action="reject" data-id="${Number(f.id)}">Reddet</button>
+          </div>
+        </div>`).join('') : '<p class="meta">Onay bekleyen bildirim yok.</p>';
+    }
+
+    async function loadOpen() {
+      const list = await apiFetch('/dispatch/open-faults');
+      $('open').innerHTML = list.length ? list.map(f => `
+        <div class="item">
+          <div>${badge(LABELS.priority[f.priority] || f.priority, PRIORITY_COLORS[f.priority] || '#555')}
+               ${badge(LABELS.faultStatus[f.status] || f.status, '#546e7a')}
+               <strong>${escapeHtml(f.description)}</strong></div>
+          <div class="meta">#${Number(f.faultId)} ·
+            ${f.equipmentCode ? 'Ekipman: ' + escapeHtml(f.equipmentCode) + ' · ' : ''}
+            ${f.teamName ? 'Ekip: ' + escapeHtml(f.teamName) + ' (' + escapeHtml(LABELS.interventionStatus[f.interventionStatus] || f.interventionStatus) + ')' : 'Ekip atanmadı'}
+            · ${escapeHtml(fmtDate(f.createdAt))}</div>
+          ${f.status === 'Open' ? `
+            <div class="row" style="margin-top:8px">
+              <button class="btn secondary" data-action="nearest" data-id="${Number(f.faultId)}">En yakın ekipleri göster</button>
+            </div>
+            <div id="nearest-${Number(f.faultId)}"></div>` : ''}
+        </div>`).join('') : '<p class="meta">Aktif arıza yok.</p>';
+    }
+
+    async function loadTeams() {
+      const list = await apiFetch('/teams');
+      $('teams').innerHTML = list.length ? list.map(t => `
+        <div class="item">
+          <strong>${escapeHtml(t.name)}</strong>
+          ${badge(LABELS.teamStatus[t.status] || t.status, t.status === 'Available' ? '#2e9e5b' : '#ee7a1a')}
+          <div class="meta">Şef: ${escapeHtml(t.leaderName)} · ${t.latitude != null ? 'Konum tanımlı' : 'Konum yok'}</div>
+        </div>`).join('') : '<p class="meta">Henüz ekip yok.</p>';
+    }
+
+    async function loadStaff() {
+      await Promise.all([loadPending(), loadOpen(), loadTeams()]);
+    }
+
+    $('pending').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      run(async () => {
+        await apiFetch(`/faults/${Number(btn.dataset.id)}/${btn.dataset.action}`, { method: 'POST' });
+        show('success', btn.dataset.action === 'approve' ? 'Bildirim onaylandı.' : 'Bildirim reddedildi.');
+        await loadStaff();
+      });
+    });
+
+    $('open').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+
+      if (btn.dataset.action === 'nearest') {
+        const id = Number(btn.dataset.id);
+        run(async () => {
+          const teams = await apiFetch(`/dispatch/faults/${id}/nearest-teams?limit=3`);
+          $('nearest-' + id).innerHTML = teams.length ? teams.map(t => `
+            <div class="row" style="margin-top:6px">
+              <span>${escapeHtml(t.teamName)} — ${Number(t.distanceKm).toFixed(2)} km</span>
+              <button class="btn" data-action="assign" data-fault="${id}" data-team="${Number(t.teamId)}">Ata</button>
+            </div>`).join('') : '<p class="meta">Müsait ve konumu tanımlı ekip bulunamadı.</p>';
+        });
+      }
+
+      if (btn.dataset.action === 'assign') {
+        run(async () => {
+          await apiFetch('/interventions', {
+            method: 'POST',
+            body: JSON.stringify({ faultId: Number(btn.dataset.fault), teamId: Number(btn.dataset.team) })
+          });
+          show('success', 'Ekip atandı.');
+          await loadStaff();
+        });
+      }
+    });
+
+    // ---------- Ekip sefi ----------
+    const NEXT = {
+      Assigned: [['EnRoute', 'Yola çıktım', 'btn'], ['Cancelled', 'İptal', 'btn danger']],
+      EnRoute: [['OnSite', 'Sahaya vardım', 'btn'], ['Cancelled', 'İptal', 'btn danger']],
+      OnSite: [['Completed', 'Tamamla', 'btn ok'], ['Cancelled', 'İptal', 'btn danger']]
+    };
+
+    async function loadMine() {
+      const list = await apiFetch('/interventions/my');
+      $('mine').innerHTML = list.length ? list.map(i => `
+        <div class="item">
+          <div>${badge(LABELS.interventionStatus[i.status] || i.status, '#546e7a')}
+               <strong>${escapeHtml(i.faultDescription)}</strong></div>
+          <div class="meta">Ekip: ${escapeHtml(i.teamName)} · Konum: ${Number(i.faultLatitude).toFixed(4)}, ${Number(i.faultLongitude).toFixed(4)} · ${escapeHtml(fmtDate(i.assignedAt))}</div>
+          ${i.status === 'OnSite' ? `<input id="notes-${Number(i.id)}" placeholder="Not (isteğe bağlı)" maxlength="1000" style="margin-top:8px">` : ''}
+          <div class="row" style="margin-top:8px">
+            ${(NEXT[i.status] || []).map(([status, text, css]) =>
+              `<button class="${css}" data-id="${Number(i.id)}" data-status="${status}">${text}</button>`).join('')}
+          </div>
+        </div>`).join('') : '<p class="meta">Aktif müdahaleniz yok.</p>';
+    }
+
+    $('mine').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-status]');
+      if (!btn) return;
+      const id = Number(btn.dataset.id);
+      run(async () => {
+        const notesInput = $('notes-' + id);
+        await apiFetch(`/interventions/${id}/status`, {
+          method: 'PUT',
+          body: JSON.stringify({ status: btn.dataset.status, notes: notesInput ? notesInput.value : null })
+        });
+        show('success', 'Durum güncellendi.');
+        await loadMine();
+      });
+    });
+
+    // ---------- Rolune gore ekrani ac ----------
+    if (auth) {
+      if (auth.role === 'TeamLeader') {
+        $('leaderArea').style.display = '';
+        run(loadMine);
+      } else {
+        $('staffArea').style.display = '';
+        run(loadStaff);
+      }
+    }
+  </script>
+</body>
+</html>

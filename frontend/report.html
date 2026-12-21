@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arıza Bildir</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html">⚡ Arıza Takip</a>
+    <nav id="nav"></nav>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <h2>Arıza Bildir</h2>
+      <p class="meta">Arızanın olduğu noktaya haritada tıklayın.</p>
+      <div id="pickMap"></div>
+      <p id="coords" class="meta">Konum seçilmedi.</p>
+      <div id="msg" class="msg"></div>
+
+      <form id="form">
+        <label for="description">Açıklama</label>
+        <textarea id="description" maxlength="1000" required></textarea>
+        <div id="priorityRow" style="display:none">
+          <label for="priority">Öncelik</label>
+          <select id="priority">
+            <option value="Low">Düşük</option>
+            <option value="Medium" selected>Orta</option>
+            <option value="High">Yüksek</option>
+            <option value="Critical">Kritik</option>
+          </select>
+        </div>
+        <p><button class="btn" type="submit">Gönder</button></p>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+  <script src="js/api.js"></script>
+  <script>
+    const auth = requireLogin();
+    renderNav();
+
+    const msg = document.getElementById('msg');
+    function show(type, text) { msg.className = 'msg ' + type; msg.textContent = text; }
+
+    const isStaffUser = auth && (auth.role === 'Operator' || auth.role === 'Admin');
+    if (isStaffUser) document.getElementById('priorityRow').style.display = '';
+
+    const map = L.map('pickMap').setView([39.93, 32.86], 11);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(map);
+
+    let picked = null;
+    let marker = null;
+    map.on('click', e => {
+      picked = e.latlng;
+      if (marker) map.removeLayer(marker);
+      marker = L.circleMarker(picked, { radius: 11, color: '#fff', weight: 2, fillColor: '#c62828', fillOpacity: 0.9 }).addTo(map);
+      document.getElementById('coords').textContent = `Seçilen konum: ${picked.lat.toFixed(5)}, ${picked.lng.toFixed(5)}`;
+    });
+
+    document.getElementById('form').addEventListener('submit', async e => {
+      e.preventDefault();
+      msg.className = 'msg';
+      if (!picked) { show('error', 'Lütfen haritadan bir konum seçin.'); return; }
+
+      const body = {
+        description: document.getElementById('description').value,
+        latitude: picked.lat,
+        longitude: picked.lng
+      };
+      if (isStaffUser) body.priority = document.getElementById('priority').value;
+
+      const button = e.target.querySelector('button');
+      button.disabled = true;
+      try {
+        const fault = await apiFetch('/faults', { method: 'POST', body: JSON.stringify(body) });
+        show('success', fault.status === 'Reported'
+          ? 'Bildiriminiz alındı. Operatör onayından sonra haritada görünecek.'
+          : 'Arıza kaydedildi ve haritaya eklendi.');
+        document.getElementById('description').value = '';
+      } catch (err) {
+        show('error', err.message);
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
