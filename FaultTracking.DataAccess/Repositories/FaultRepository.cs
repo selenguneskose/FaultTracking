@@ -46,6 +46,6 @@ public class FaultRepository : GenericRepository<Fault>, IFaultRepository
     // Veritabanindaki fn_nearest_available_teams fonksiyonunu cagirir
     public async Task<List<NearestTeamResult>> GetNearestAvailableTeamsAsync(int faultId, int limit) =>
         await _context.NearestTeams
-            .FromSqlInterpolated($"SELECT * FROM fn_nearest_available_teams({faultId}, {limit})")
+            .FromSql($"SELECT * FROM fn_nearest_available_teams({faultId}, {limit})")
             .ToListAsync();
 }
