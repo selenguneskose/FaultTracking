@@ -16,6 +16,10 @@ public class AppDbContext : DbContext
     public DbSet<Fault> Faults { get; set; } = null!;
     public DbSet<Intervention> Interventions { get; set; } = null!;
 
+    // Tablo olmayan, sadece sorgu sonucu okuyan tipler
+    public DbSet<OpenFaultView> OpenFaults { get; set; } = null!;
+    public DbSet<NearestTeamResult> NearestTeams { get; set; } = null!;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -31,10 +35,18 @@ public class AppDbContext : DbContext
             .WithMany()
             .HasForeignKey(t => t.LeaderUserId);
 
+        // View ve function sonuclari: anahtari yok, sadece okunur
+        modelBuilder.Entity<OpenFaultView>().HasNoKey().ToView("vw_open_faults");
+        modelBuilder.Entity<NearestTeamResult>().HasNoKey().ToView(null);
+
         // C# adlari (FullName) -> veritabani adlari (full_name)
         foreach (var entity in modelBuilder.Model.GetEntityTypes())
         {
-            entity.SetTableName(ToSnakeCase(entity.GetTableName()!));
+            var tableName = entity.GetTableName();
+            if (tableName is not null)
+            {
+                entity.SetTableName(ToSnakeCase(tableName));
+            }
 
             foreach (var property in entity.GetProperties())
             {
